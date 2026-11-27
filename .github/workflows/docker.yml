@@ -1,0 +1,30 @@
+name: Build e teste da imagem
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-e-teste:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Construir a imagem
+        run: docker build -t minha-pagina:${{ github.sha }} .
+
+      - name: Subir o container
+        run: docker run -d --name pagina -p 8080:80 minha-pagina:${{ github.sha }}
+
+      - name: Testar a página
+        run: |
+          sleep 3
+          curl --fail --silent http://localhost:8080 | grep "Olá, GitHub Pages!"
+
+      - name: Mostrar os logs se algo falhou
+        if: failure()
+        run: docker logs pagina
