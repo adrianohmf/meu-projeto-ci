@@ -1,10 +1,17 @@
-name: Build e teste da imagem
+name: Build, teste e publicação da imagem
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGEM: ghcr.io/${{ github.repository_owner }}/minha-pagina
 
 jobs:
   build-e-teste:
@@ -15,10 +22,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Construir a imagem
-        run: docker build -t minha-pagina:${{ github.sha }} .
+        run: docker build -t $IMAGEM:${{ github.sha }} -t $IMAGEM:latest .
 
       - name: Subir o container
-        run: docker run -d --name pagina -p 8080:80 minha-pagina:${{ github.sha }}
+        run: docker run -d --name pagina -p 8080:80 $IMAGEM:${{ github.sha }}
 
       - name: Testar a página
         run: |
@@ -28,3 +35,13 @@ jobs:
       - name: Mostrar os logs se algo falhou
         if: failure()
         run: docker logs pagina
+
+      - name: Entrar no GHCR
+        if: github.ref == 'refs/heads/main'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Enviar a imagem ao GHCR
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker push $IMAGEM:${{ github.sha }}
+          docker push $IMAGEM:latest
